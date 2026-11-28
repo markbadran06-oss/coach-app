@@ -714,6 +714,7 @@ function obView(){
   let body="";
   if(s==="name") body=`<div class="eyebrow">${ob.edit?"Edit your plan":"Welcome"}</div><h1 class="text-3xl sm:text-4xl font-bold tracking-tight">I'm your coach. <span class="gold-text">What should I call you?</span></h1><p class="text-slate2">I'll build a plan around your body, your goal and your week. It takes about a minute.</p>
     ${fld("f-name","name","Your first name","text",'autocomplete="given-name" maxlength="30"')}
+    ${ob.edit?"":`<button data-act="backup-restore" class="btn-ghost rounded-xl px-4 py-3 text-sm inline-flex items-center justify-center gap-2">${ic("upload","w-4 h-4")}Already have a backup? Restore it</button>`}
     <div class="rounded-2xl border border-line p-4 text-sm flex gap-3">${ic("shield-check","w-4 h-4 text-gold shrink-0 mt-0.5")}<span class="text-slate2">Everything stays private on this phone. Use Backup in Body Analytics to keep a copy.</span></div>`;
   if(s==="goal") body=`<div class="eyebrow">Your goal</div><h1 class="text-3xl sm:text-4xl font-bold tracking-tight">What do you want to do${d.name?", <span class='gold-text'>"+esc(d.name)+"</span>":""}?</h1>
     <div class="grid gap-3">${ch("goal","lose","trending-down","Lose weight","Lose fat without feeling starved")}${ch("goal","gain","trending-up","Gain weight","Build muscle and size, step by step")}${ch("goal","maintain","equal","Stay where I am","Eat well and keep my weight steady")}</div>`;
@@ -1096,7 +1097,7 @@ TOOLS.push({name:"lookup_food_online",description:"Search the web for the calori
 
 
 /* ===================== AUTO UPDATE ===================== */
-const APP_VERSION="20261128023020";
+const APP_VERSION="20261128023102";
 let updChecking=false;
 async function checkForUpdate(){
   if(updChecking||location.protocol==="file:")return;updChecking=true;
