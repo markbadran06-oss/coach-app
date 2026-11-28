@@ -384,7 +384,7 @@ function paintNav(){
 }
 function paintWho(){const el=document.getElementById("whoD");if(!el)return;const me=caps.me;el.innerHTML="";
   if(me&&me.id){const img=document.createElement("img");img.src=me.avatarUrl;img.alt="";img.className="w-7 h-7 rounded-full";el.append(img)}
-  const s=document.createElement("span");s.textContent=(typeof fbState!=="undefined"&&fbState==="in")?"Synced to your account":dbRef?(syncOk?"Synced to your account":"Saving…"):"Saved on this phone";el.append(s)}
+  const s=document.createElement("span");s.textContent=(typeof fbState!=="undefined"&&fbState==="in")?"Synced to your account":dbRef?(syncOk?"Synced to your account":"Saving…"):"Saved on this phone";el.append(s);if(typeof fbState!=="undefined"&&fbState==="in"){const sw=document.createElement("button");sw.dataset.act="fb-switch";sw.className="ml-auto underline underline-offset-2 hover:text-ink";sw.textContent="Switch account";el.append(sw)}}
 
 function header(){
   const p=P(),t=today();
@@ -817,6 +817,7 @@ document.addEventListener("click",e=>{
   if(ds.act==="fb-logout"){logoutAsk=true;rerender();return}
   if(ds.act==="fb-logout-no"){logoutAsk=false;rerender();return}
   if(ds.act==="fb-logout-yes"){fbLogout();return}
+  if(ds.act==="fb-switch"){fbLogout(true);return}
 
   if(ds.act==="ai-test"){aiTest();return}
   if(ds.tab&&b.tagName==="A"){nutTab=ds.tab;return}
@@ -1112,7 +1113,7 @@ TOOLS.push({name:"lookup_food_online",description:"Search the web for the calori
 
 
 /* ===================== AUTO UPDATE ===================== */
-const APP_VERSION="20261128031145";
+const APP_VERSION="20261128032042";
 let updChecking=false;
 async function checkForUpdate(){
   if(updChecking||location.protocol==="file:")return;updChecking=true;
@@ -1212,12 +1213,12 @@ function cloudCard(){
   if(fbState==="error")return `<div class="card p-5">${cardHead("cloud-off","Account")}<p class="text-sm text-slate2">Couldn't reach the account service. Your data is saved on this phone, and syncing resumes when you're back online.</p></div>`;
   if(fbState==="in")return `<div class="card p-5">${cardHead("cloud","Account",pill("@"+esc(fbUsername()),"border-line text-ink"))}
     <p class="text-sm text-slate2">Your data is saved to your account and syncs to every device you log in on.</p><p id="cloudStatus" class="text-xs mt-1 ${fbStoreErr?"text-rose2":"text-slate2"}">${fbStoreErr==="rules"?"Online storage is blocking saves. In Firebase, check the Firestore Rules were published.":fbStoreErr?"Online storage isn't set up or can't be reached yet. In Firebase, create the Firestore Database. Your data is safe on this phone meanwhile.":fbSyncErr?"Couldn't sync. Will try again.":"Synced"}</p>
-    <div class="flex flex-wrap gap-2 mt-3">${logoutAsk?`<button data-act="fb-logout-yes" class="rounded-xl px-4 py-2.5 text-sm border border-rose2 text-rose2">Yes, log out</button><button data-act="fb-logout-no" class="btn-ghost rounded-xl px-4 py-2.5 text-sm">Cancel</button>`:`<button data-act="fb-logout" class="btn-ghost rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2">${ic("log-out","w-4 h-4")}Log out</button>`}</div>
+    <div class="flex flex-wrap gap-2 mt-3">${logoutAsk?`<button data-act="fb-logout-yes" class="rounded-xl px-4 py-2.5 text-sm border border-rose2 text-rose2">Yes, log out</button><button data-act="fb-logout-no" class="btn-ghost rounded-xl px-4 py-2.5 text-sm">Cancel</button>`:`<button data-act="fb-switch" class="btn-ghost rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2">${ic("users","w-4 h-4")}Switch account</button><button data-act="fb-logout" class="btn-ghost rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2">${ic("log-out","w-4 h-4")}Log out</button>`}</div>
     ${logoutAsk?`<p class="text-xs text-slate2 mt-2">Your data stays safe in your account. It's removed from this phone until you log in again.</p>`:""}</div>`;
   return `<div class="card p-5">${cardHead("cloud","Account",pill("Not logged in"))}<p class="text-sm text-slate2">Create a free account to keep your data safe online and use Coach on any device. Your current data moves in automatically.</p>
     <button data-act="fb-show" class="btn-gold rounded-xl px-4 py-2.5 text-sm mt-3 inline-flex items-center gap-2">${ic("log-in","w-4 h-4")}Log in or create account</button></div>`}
-async function fbLogout(){logoutAsk=false;clearTimeout(fbTimer);await fbPushNow();if(fbUnsub){fbUnsub();fbUnsub=null}
-  state=blankState();try{localStorage.removeItem(LS)}catch(e){}setAi({key:""});setSkip(false);loginMode="login";loginErr="";loginInfo="";loginU=fbUsername();
+async function fbLogout(switching){logoutAsk=false;clearTimeout(fbTimer);await fbPushNow();if(fbUnsub){fbUnsub();fbUnsub=null}
+  state=blankState();try{localStorage.removeItem(LS)}catch(e){}setAi({key:""});setSkip(false);loginMode="login";loginErr="";loginInfo=switching?"Saved. Log in to another account, or create a new one.":"";loginU=switching?"":fbUsername();
   try{await fbAuth.signOut()}catch(e){}render();window.scrollTo(0,0)}
 
 /* ===================== BACKUP ===================== */
