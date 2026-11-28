@@ -930,7 +930,7 @@ function obFinish(){const pr=normProfile(ob.d);if(pr.goal==="maintain")pr.goalKg
 /* ===================== QUICK LOG MODAL ===================== */
 let modalTab="weight";
 function openModal(tab){modalTab=tab||"weight";renderModal();document.getElementById("modal").hidden=false;setTimeout(()=>{const f=document.querySelector("#modalBody input");if(f)f.focus()},50)}
-function closeModal(){document.getElementById("modal").hidden=true}
+function closeModal(){const m=document.getElementById("modal");m.hidden=true;document.getElementById("modalBody").innerHTML=""}
 function renderModal(){
   const tabs=[["weight","Weight","scale"],["meal","Meal","utensils"],["workout","Workout","dumbbell"],["sleep","Sleep","moon"]];
   const r=peekDay(today()),s=r.sleep||{};
@@ -993,6 +993,8 @@ document.addEventListener("click",e=>{
   if(ds.act==="land-back"){landingDone=false;render();window.scrollTo(0,0);return}
   if(ds.act==="land-scroll"){const el=document.getElementById("land-"+ds.to);if(el)el.scrollIntoView({behavior:REDUCE?"auto":"smooth"});return}
 
+  if(ds.act==="ai-done"){saveAiForm();closeModal();toast(aiCfg().key?"Coach settings saved":"Settings saved. Add a Gemini key to wake Coach up.");rerender();if(coachOpen)renderCoach();return}
+  if(ds.act==="vsettings"&&vSettings)saveAiForm();
   if(ds.act==="ai-test"){aiTest();return}
   if(ds.tab&&b.tagName==="A"){nutTab=ds.tab;return}
   if(ds.act==="quick"){openModal(ds.tab);return}
@@ -1311,11 +1313,14 @@ function aiFormHTML(compact){const c=aiCfg();
     <label class="flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2.5 cursor-pointer"><span><span class="block text-sm font-medium">Hands-free conversation</span><span class="block text-[11px] text-slate2">Coach listens again after he answers</span></span><input type="checkbox" data-ai="handsfree" ${c.handsfree?"checked":""} class="w-5 h-5 accent-white"></label>
     <div class="flex items-center gap-3 ${compact?"sm:col-span-2":""}"><button data-act="ai-test" class="btn-gold rounded-xl px-4 py-2.5 text-sm">Test Coach</button><span id="aiTestOut" class="text-xs text-slate2"></span></div>
   </div>`}
+function saveAiForm(){const patch={};const g=(id,k)=>{const el=document.getElementById(id);if(el)patch[k]=el.type==="checkbox"?el.checked:String(el.value).trim()};
+  g("aiKey","key");g("aiModel","model");g("aiLang","lang");g("aiVoice","voiceURI");g("aiNat","natural");const hf=document.querySelector('[data-ai="handsfree"]');if(hf)patch.handsfree=hf.checked;
+  if(Object.keys(patch).length)setAi(patch)}
 function aiCard(){const c=aiCfg();return `<div class="card p-5">${cardHead("cpu","Coach's brain & voice",pill(c.key?"Connected":"Not set up",c.key?"check-ok":"border-line text-slate2"))}
   <p class="text-sm text-slate2">${c.key?"Coach is running on Google Gemini and speaks with your iPhone's voice.":"Add a free Gemini key so Coach can talk, answer and log things for you."}</p>
   <button data-act="ai-settings" class="btn-ghost rounded-xl px-4 py-2.5 text-sm mt-3 inline-flex items-center gap-2">${ic("settings-2","w-4 h-4")}Coach settings</button></div>`}
 function openAISettings(){if(coachOpen)closeCoach();document.getElementById("modalBody").innerHTML=`<div class="p-5 sm:p-6 grid gap-4"><div class="flex items-center justify-between"><h2 id="modalTitle" class="text-xl font-bold">Coach settings</h2><button data-act="close-modal" aria-label="Close" class="w-9 h-9 rounded-xl btn-ghost grid place-items-center">${ic("x","w-4 h-4")}</button></div>
-  <ol class="text-sm text-slate2 list-decimal pl-5 grid gap-1"><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="underline underline-offset-2 text-ink">aistudio.google.com/apikey</a> and sign in with Google.</li><li>Tap <span class="text-ink">Create API key</span> and copy it.</li><li>Paste it below, then tap Test Coach.</li></ol>${aiFormHTML(false)}</div>`;
+  <ol class="text-sm text-slate2 list-decimal pl-5 grid gap-1"><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="underline underline-offset-2 text-ink">aistudio.google.com/apikey</a> and sign in with Google.</li><li>Tap <span class="text-ink">Create API key</span> and copy it.</li><li>Paste it below, then tap Test Coach.</li></ol>${aiFormHTML(false)}<button data-act="ai-done" class="btn-gold rounded-xl py-3.5 font-semibold mt-1">Done</button></div>`;
   document.getElementById("modal").hidden=false;if(window.lucide)lucide.createIcons()}
 async function aiTest(){const out=document.getElementById("aiTestOut");const k=document.getElementById("aiKey");if(k&&k.value.trim()!==aiCfg().key)setAi({key:k.value.trim()});
   if(!aiCfg().key){out.textContent="Paste your key first.";return}out.textContent="Testing…";
@@ -1333,7 +1338,7 @@ TOOLS.push({name:"lookup_food_online",description:"Search the web for the calori
 
 
 /* ===================== AUTO UPDATE ===================== */
-const APP_VERSION="20261128120515";
+const APP_VERSION="20261128122114";
 let updChecking=false;
 async function checkForUpdate(){
   if(updChecking||location.protocol==="file:")return;updChecking=true;
