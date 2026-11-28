@@ -1107,7 +1107,7 @@ TOOLS.push({name:"lookup_food_online",description:"Search the web for the calori
 
 
 /* ===================== AUTO UPDATE ===================== */
-const APP_VERSION="20261128023723";
+const APP_VERSION="20261128025300";
 let updChecking=false;
 async function checkForUpdate(){
   if(updChecking||location.protocol==="file:")return;updChecking=true;
@@ -1122,7 +1122,7 @@ window.addEventListener("pageshow",()=>checkForUpdate());
 setTimeout(checkForUpdate,1500);
 
 /* ===================== ACCOUNTS (Firebase login + sync) ===================== */
-const FIREBASE_CONFIG=null;
+const FIREBASE_CONFIG={"apiKey": "AIzaSyCeXSZ9d5110T4hOEubpIUxkuzzJU8WN1A", "authDomain": "coach-app-bbce9.firebaseapp.com", "projectId": "coach-app-bbce9", "storageBucket": "coach-app-bbce9.firebasestorage.app", "messagingSenderId": "575085504349", "appId": "1:575085504349:web:6c4125281521e275b3eab4"};
 let fbState=FIREBASE_CONFIG?"loading":"off",fbAuth=null,fbDb=null,fbUser=null,fbUnsub=null,fbTimer=null,fbLastT=0,fbSyncedAt=0,fbSyncErr=false;
 let loginMode="signup",loginErr="",loginBusy=false,logoutAsk=false,showPw=false,loginU="";
 const DEVICE_ID=(()=>{try{let d=localStorage.getItem("road100-device");if(!d){d=Math.random().toString(36).slice(2,12);localStorage.setItem("road100-device",d)}return d}catch(e){return "dev"+Math.random().toString(36).slice(2,8)}})();
