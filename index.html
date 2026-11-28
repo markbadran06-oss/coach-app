@@ -1112,7 +1112,7 @@ TOOLS.push({name:"lookup_food_online",description:"Search the web for the calori
 
 
 /* ===================== AUTO UPDATE ===================== */
-const APP_VERSION="20261128030645";
+const APP_VERSION="20261128031145";
 let updChecking=false;
 async function checkForUpdate(){
   if(updChecking||location.protocol==="file:")return;updChecking=true;
@@ -1140,20 +1140,22 @@ async function fbInit(){
     await loadScript(base+"firebase-app-compat.js");await loadScript(base+"firebase-auth-compat.js");await loadScript(base+"firebase-firestore-compat.js");
     firebase.initializeApp(FIREBASE_CONFIG);fbAuth=firebase.auth();fbDb=firebase.firestore();
     fbAuth.onAuthStateChanged(async u=>{fbUser=u;
-      if(u){fbState="in";loginBusy=false;await fbPull();fbListen();paintWho()}else{fbState="out";if(fbUnsub){fbUnsub();fbUnsub=null}}
+      if(u){fbState="in";loginBusy=false;render();await fbPull();fbListen()}else{fbState="out";if(fbUnsub){fbUnsub();fbUnsub=null}}
       render()});
   }catch(e){fbState="error";render()}
 }
 function fbRef(){return fbDb.collection("users").doc(fbUser.uid)}
 function fbDomain(){return (FIREBASE_CONFIG&&FIREBASE_CONFIG.authDomain)||"coach-app.firebaseapp.com"}
 function fbUsername(){if(!fbUser||!fbUser.email)return "";const e=fbUser.email;return e.endsWith("@"+fbDomain())?e.split("@")[0]:e}
+function withTimeout(pr,ms){return Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),ms))])}
+let fbStoreErr="";
 async function fbPull(){
-  try{const snap=await fbRef().get();
+  try{const snap=await withTimeout(fbRef().get(),9000);fbStoreErr="";
     if(snap.exists&&snap.data()&&snap.data().state){const d=snap.data();
       try{const st=JSON.parse(d.state);if(st&&typeof st==="object"){state=Object.assign(blankState(),st);fbLastT=d.t||0;try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}}}catch(e){}
       if(d.ai&&d.ai.key&&!aiCfg().key)setAi({key:d.ai.key,model:d.ai.model||aiCfg().model,lang:d.ai.lang||aiCfg().lang,handsfree:d.ai.handsfree!==false});
-    }else{await fbPushNow()}
-  }catch(e){fbSyncErr=true}
+    }else{await withTimeout(fbPushNow(),9000).catch(()=>{})}
+  }catch(e){fbSyncErr=true;fbStoreErr=(e&&e.code==="permission-denied")?"rules":"unreachable"}
 }
 function fbListen(){if(fbUnsub)fbUnsub();
   fbUnsub=fbRef().onSnapshot(sn=>{if(!sn.exists)return;const d=sn.data()||{};if(d.device===DEVICE_ID||!(d.t>fbLastT))return;
@@ -1167,15 +1169,15 @@ async function fbPushNow(){if(fbState!=="in"||!fbUser)return;const t=Date.now();
 function normUser(u){return String(u||"").trim().toLowerCase()}
 function isEmail(u){return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(u)}
 function authEmail(u){u=normUser(u);return u.includes("@")?u:u+"@"+fbDomain()}
-function authErr(code){return ({"auth/email-already-in-use":"That username is already taken. Try another one.","auth/invalid-credential":"Wrong username or password.","auth/wrong-password":"Wrong username or password.","auth/user-not-found":"There's no account with that username.","auth/invalid-login-credentials":"Wrong username or password.","auth/weak-password":"Use a password of at least 6 characters.","auth/too-many-requests":"Too many tries. Wait a few minutes and try again.","auth/network-request-failed":"No internet connection. Check it and try again.","auth/operation-not-allowed":"Logins aren't switched on yet in Firebase (Email/Password).","auth/invalid-email":"That email doesn't look right. Check it and try again.","auth/missing-email":"Type your email first."})[code]||"Something went wrong. Try again in a moment."}
+function authErr(code){const m=({"auth/email-already-in-use":"That username is already taken. Try another one.","auth/invalid-credential":"Wrong username or password.","auth/wrong-password":"Wrong username or password.","auth/user-not-found":"There's no account with that username.","auth/invalid-login-credentials":"Wrong username or password.","auth/weak-password":"Use a password of at least 6 characters.","auth/too-many-requests":"Too many tries. Wait a few minutes and try again.","auth/network-request-failed":"No internet connection. Check it and try again.","auth/operation-not-allowed":"Logins aren't switched on yet in Firebase (Email/Password).","auth/invalid-email":"That email doesn't look right. Check it and try again.","auth/configuration-not-found":"Logins aren't set up yet. In Firebase open Authentication, click Get started, then turn on Email/Password.","auth/admin-restricted-operation":"Sign-ups are switched off in Firebase. Turn on Email/Password in Authentication.","auth/internal-error":"Firebase had a problem. If you just finished setting it up, wait 2 minutes and try again.","auth/missing-email":"Type your email first."})[code];return m||("Something went wrong ("+(code||"unknown error")+"). Try again in a moment.")}
 async function fbSubmit(){
   const u=normUser((document.getElementById("lgUser")||{}).value);loginU=u;const pw=String((document.getElementById("lgPass")||{}).value||"");
   if(u.includes("@")?!isEmail(u):!/^[a-z0-9._-]{3,24}$/.test(u)){loginErr=u.includes("@")?"That email doesn't look right. Check it and try again.":"Enter your email, or a username of 3–24 letters, numbers, dots, dashes or underscores.";loginInfo="";render();return}
   if(pw.length<6){loginErr="Use a password of at least 6 characters.";render();return}
   if(!fbAuth){loginErr="The login service isn't reachable right now. Check your internet.";render();return}
-  loginBusy=true;loginErr="";loginInfo="";render();
-  try{if(loginMode==="signup")await fbAuth.createUserWithEmailAndPassword(authEmail(u),pw);else await fbAuth.signInWithEmailAndPassword(authEmail(u),pw);setSkip(false)}
-  catch(e){loginBusy=false;loginErr=authErr(e&&e.code);render()}
+  loginBusy=true;loginErr="";loginInfo="";render();const guard=setTimeout(()=>{if(loginBusy&&fbState!=="in"){loginBusy=false;loginErr="No answer from the login service. Check your internet, and that Email/Password is turned on in Firebase Authentication.";render()}},15000);
+  try{if(loginMode==="signup")await fbAuth.createUserWithEmailAndPassword(authEmail(u),pw);else await fbAuth.signInWithEmailAndPassword(authEmail(u),pw);setSkip(false);clearTimeout(guard)}
+  catch(e){clearTimeout(guard);loginBusy=false;loginErr=authErr(e&&e.code);render()}
 }
 async function fbForgot(){const u=normUser((document.getElementById("lgUser")||{}).value);loginU=u;loginInfo="";
   if(!u){loginErr="Type the email you signed up with, then tap Forgot password.";render();return}
@@ -1193,8 +1195,8 @@ function loginView(){
       <button data-act="fb-mode" data-mode="signup" class="rounded-lg py-2.5 text-sm font-semibold ${su?"bg-gold text-black":"text-slate2"}">Create account</button>
       <button data-act="fb-mode" data-mode="login" class="rounded-lg py-2.5 text-sm font-semibold ${!su?"bg-gold text-black":"text-slate2"}">Log in</button></div>
     <form data-form="login" class="grid gap-4" autocomplete="on">
-      <div class="grid gap-1.5"><label for="lgUser" class="text-xs font-semibold text-slate2">Email or username</label><input id="lgUser" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80" placeholder="Email or username" value="${esc(loginU)}" class="px-4 py-3.5 text-lg w-full min-w-0"></div>
-      <div class="grid gap-1.5"><label for="lgPass" class="text-xs font-semibold text-slate2">Password</label><div class="relative"><input id="lgPass" name="password" type="${showPw?"text":"password"}" autocomplete="${su?"new-password":"current-password"}" minlength="6" placeholder="At least 6 characters" class="px-4 py-3.5 pr-14 text-lg w-full min-w-0"><button type="button" data-act="fb-pw" aria-label="${showPw?"Hide":"Show"} password" class="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 grid place-items-center text-slate2">${ic(showPw?"eye-off":"eye","w-4 h-4")}</button></div></div>
+      <div class="grid gap-1.5"><label for="lgUser" class="text-xs font-semibold text-slate2">Email or username</label><input id="lgUser" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength="80" placeholder="Email or username" value="${esc(loginU)}" class="px-4 py-3.5 text-lg w-full min-w-0"></div>
+      <div class="grid gap-1.5"><label for="lgPass" class="text-xs font-semibold text-slate2">Password</label><div class="relative"><input id="lgPass" name="password" enterkeyhint="go" type="${showPw?"text":"password"}" autocomplete="${su?"new-password":"current-password"}" minlength="6" placeholder="At least 6 characters" class="px-4 py-3.5 pr-14 text-lg w-full min-w-0"><button type="button" data-act="fb-pw" aria-label="${showPw?"Hide":"Show"} password" class="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 grid place-items-center text-slate2">${ic(showPw?"eye-off":"eye","w-4 h-4")}</button></div></div>
       ${su?`<p class="text-xs text-slate2 -mt-1">Tip: use your email so you can reset your password if you forget it. With a username, a forgotten password can't be reset.</p>`:`<button type="button" data-act="fb-forgot" class="text-xs text-slate2 hover:text-ink underline underline-offset-4 justify-self-start -mt-1 w-fit">Forgot password?</button>`}
       <p class="text-sm min-h-[1.25rem] ${loginErr?"text-rose2":"text-slate2"}" role="alert">${esc(loginErr||loginInfo)}</p>
       <button class="btn-gold rounded-xl py-3.5 font-semibold" ${loginBusy?"disabled":""}>${loginBusy?"Please wait…":su?"Create account":"Log in"}</button></form>
@@ -1209,7 +1211,7 @@ function cloudCard(){
   if(fbState==="off")return "";
   if(fbState==="error")return `<div class="card p-5">${cardHead("cloud-off","Account")}<p class="text-sm text-slate2">Couldn't reach the account service. Your data is saved on this phone, and syncing resumes when you're back online.</p></div>`;
   if(fbState==="in")return `<div class="card p-5">${cardHead("cloud","Account",pill("@"+esc(fbUsername()),"border-line text-ink"))}
-    <p class="text-sm text-slate2">Your data is saved to your account and syncs to every device you log in on.</p><p id="cloudStatus" class="text-xs text-slate2 mt-1">${fbSyncErr?"Couldn't sync. Will try again.":fbSyncedAt?"Synced":"Synced"}</p>
+    <p class="text-sm text-slate2">Your data is saved to your account and syncs to every device you log in on.</p><p id="cloudStatus" class="text-xs mt-1 ${fbStoreErr?"text-rose2":"text-slate2"}">${fbStoreErr==="rules"?"Online storage is blocking saves. In Firebase, check the Firestore Rules were published.":fbStoreErr?"Online storage isn't set up or can't be reached yet. In Firebase, create the Firestore Database. Your data is safe on this phone meanwhile.":fbSyncErr?"Couldn't sync. Will try again.":"Synced"}</p>
     <div class="flex flex-wrap gap-2 mt-3">${logoutAsk?`<button data-act="fb-logout-yes" class="rounded-xl px-4 py-2.5 text-sm border border-rose2 text-rose2">Yes, log out</button><button data-act="fb-logout-no" class="btn-ghost rounded-xl px-4 py-2.5 text-sm">Cancel</button>`:`<button data-act="fb-logout" class="btn-ghost rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2">${ic("log-out","w-4 h-4")}Log out</button>`}</div>
     ${logoutAsk?`<p class="text-xs text-slate2 mt-2">Your data stays safe in your account. It's removed from this phone until you log in again.</p>`:""}</div>`;
   return `<div class="card p-5">${cardHead("cloud","Account",pill("Not logged in"))}<p class="text-sm text-slate2">Create a free account to keep your data safe online and use Coach on any device. Your current data moves in automatically.</p>
