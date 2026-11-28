@@ -1113,7 +1113,7 @@ TOOLS.push({name:"lookup_food_online",description:"Search the web for the calori
 
 
 /* ===================== AUTO UPDATE ===================== */
-const APP_VERSION="20261128032042";
+const APP_VERSION="20261128032335";
 let updChecking=false;
 async function checkForUpdate(){
   if(updChecking||location.protocol==="file:")return;updChecking=true;
@@ -1145,6 +1145,9 @@ async function fbInit(){
       render()});
   }catch(e){fbState="error";render()}
 }
+function acctKey(){return fbUser?"road100-acct-"+fbUser.uid:null}
+function saveAcctCopy(){const k=acctKey();if(!k||!state.profile)return;try{localStorage.setItem(k,JSON.stringify(state))}catch(e){}}
+function loadAcctCopy(){const k=acctKey();if(!k)return null;try{const v=JSON.parse(localStorage.getItem(k)||"null");return v&&v.profile?v:null}catch(e){return null}}
 function fbRef(){return fbDb.collection("users").doc(fbUser.uid)}
 function fbDomain(){return (FIREBASE_CONFIG&&FIREBASE_CONFIG.authDomain)||"coach-app.firebaseapp.com"}
 function fbUsername(){if(!fbUser||!fbUser.email)return "";const e=fbUser.email;return e.endsWith("@"+fbDomain())?e.split("@")[0]:e}
@@ -1152,11 +1155,15 @@ function withTimeout(pr,ms){return Promise.race([pr,new Promise((_,rej)=>setTime
 let fbStoreErr="";
 async function fbPull(){
   try{const snap=await withTimeout(fbRef().get(),9000);fbStoreErr="";
-    if(snap.exists&&snap.data()&&snap.data().state){const d=snap.data();
+    const hasCloud=snap.exists&&snap.data()&&snap.data().state&&(()=>{try{return !!JSON.parse(snap.data().state).profile}catch(e){return false}})();
+    if(!hasCloud){const copy=loadAcctCopy();if(copy&&!state.profile){state=Object.assign(blankState(),copy);try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}}}
+    if(hasCloud){const d=snap.data();
       try{const st=JSON.parse(d.state);if(st&&typeof st==="object"){state=Object.assign(blankState(),st);fbLastT=d.t||0;try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}}}catch(e){}
       if(d.ai&&d.ai.key&&!aiCfg().key)setAi({key:d.ai.key,model:d.ai.model||aiCfg().model,lang:d.ai.lang||aiCfg().lang,handsfree:d.ai.handsfree!==false});
     }else{await withTimeout(fbPushNow(),9000).catch(()=>{})}
-  }catch(e){fbSyncErr=true;fbStoreErr=(e&&e.code==="permission-denied")?"rules":"unreachable"}
+  }catch(e){fbSyncErr=true;fbStoreErr=(e&&e.code==="permission-denied")?"rules":"unreachable";
+    const copy=loadAcctCopy();if(copy&&!state.profile){state=Object.assign(blankState(),copy);try{localStorage.setItem(LS,JSON.stringify(state))}catch(x){}}}
+  saveAcctCopy();
 }
 function fbListen(){if(fbUnsub)fbUnsub();
   fbUnsub=fbRef().onSnapshot(sn=>{if(!sn.exists)return;const d=sn.data()||{};if(d.device===DEVICE_ID||!(d.t>fbLastT))return;
@@ -1164,9 +1171,9 @@ function fbListen(){if(fbUnsub)fbUnsub();
       if(!chatBusy&&document.getElementById("modal").hidden&&!ob&&!voiceOpen&&!coachOpen)rerender()}}catch(e){}
     if(d.ai&&d.ai.key&&!aiCfg().key)setAi({key:d.ai.key})},()=>{fbSyncErr=true})}
 function fbQueueSave(){if(fbState!=="in")return;clearTimeout(fbTimer);fbTimer=setTimeout(fbPushNow,1200)}
-async function fbPushNow(){if(fbState!=="in"||!fbUser)return;const t=Date.now();fbLastT=t;const c=aiCfg();
-  try{await fbRef().set({state:JSON.stringify(state),ai:{key:c.key,model:c.model,lang:c.lang,handsfree:c.handsfree},device:DEVICE_ID,t,username:fbUsername()});fbSyncedAt=Date.now();fbSyncErr=false;const el=document.getElementById("cloudStatus");if(el)el.textContent="Synced just now"}
-  catch(e){fbSyncErr=true;const el=document.getElementById("cloudStatus");if(el)el.textContent="Couldn't sync. Will try again."}}
+async function fbPushNow(){if(fbState!=="in"||!fbUser)return false;saveAcctCopy();const t=Date.now();fbLastT=t;const c=aiCfg();
+  try{await fbRef().set({state:JSON.stringify(state),ai:{key:c.key,model:c.model,lang:c.lang,handsfree:c.handsfree},device:DEVICE_ID,t,username:fbUsername()});fbSyncedAt=Date.now();fbSyncErr=false;if(fbStoreErr)fbStoreErr="";const el=document.getElementById("cloudStatus");if(el)el.textContent="Synced just now";return true}
+  catch(e){fbSyncErr=true;if(e&&e.code==="permission-denied"){if(fbStoreErr!=="rules"){fbStoreErr="rules";toast("Your account can't save online yet. Your data is kept on this phone.")}}const el=document.getElementById("cloudStatus");if(el)el.textContent=fbStoreErr==="rules"?"Online storage is blocking saves. In Firebase, publish the Firestore Rules. Your data is kept on this phone.":"Couldn't sync. Will try again.";return false}}
 function normUser(u){return String(u||"").trim().toLowerCase()}
 function isEmail(u){return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(u)}
 function authEmail(u){u=normUser(u);return u.includes("@")?u:u+"@"+fbDomain()}
@@ -1214,10 +1221,10 @@ function cloudCard(){
   if(fbState==="in")return `<div class="card p-5">${cardHead("cloud","Account",pill("@"+esc(fbUsername()),"border-line text-ink"))}
     <p class="text-sm text-slate2">Your data is saved to your account and syncs to every device you log in on.</p><p id="cloudStatus" class="text-xs mt-1 ${fbStoreErr?"text-rose2":"text-slate2"}">${fbStoreErr==="rules"?"Online storage is blocking saves. In Firebase, check the Firestore Rules were published.":fbStoreErr?"Online storage isn't set up or can't be reached yet. In Firebase, create the Firestore Database. Your data is safe on this phone meanwhile.":fbSyncErr?"Couldn't sync. Will try again.":"Synced"}</p>
     <div class="flex flex-wrap gap-2 mt-3">${logoutAsk?`<button data-act="fb-logout-yes" class="rounded-xl px-4 py-2.5 text-sm border border-rose2 text-rose2">Yes, log out</button><button data-act="fb-logout-no" class="btn-ghost rounded-xl px-4 py-2.5 text-sm">Cancel</button>`:`<button data-act="fb-switch" class="btn-ghost rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2">${ic("users","w-4 h-4")}Switch account</button><button data-act="fb-logout" class="btn-ghost rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2">${ic("log-out","w-4 h-4")}Log out</button>`}</div>
-    ${logoutAsk?`<p class="text-xs text-slate2 mt-2">Your data stays safe in your account. It's removed from this phone until you log in again.</p>`:""}</div>`;
+    ${logoutAsk?`<p class="text-xs text-slate2 mt-2">Your data stays safe in your account and on this phone. Log back in any time and it's all there.</p>`:""}</div>`;
   return `<div class="card p-5">${cardHead("cloud","Account",pill("Not logged in"))}<p class="text-sm text-slate2">Create a free account to keep your data safe online and use Coach on any device. Your current data moves in automatically.</p>
     <button data-act="fb-show" class="btn-gold rounded-xl px-4 py-2.5 text-sm mt-3 inline-flex items-center gap-2">${ic("log-in","w-4 h-4")}Log in or create account</button></div>`}
-async function fbLogout(switching){logoutAsk=false;clearTimeout(fbTimer);await fbPushNow();if(fbUnsub){fbUnsub();fbUnsub=null}
+async function fbLogout(switching){logoutAsk=false;clearTimeout(fbTimer);saveAcctCopy();await withTimeout(fbPushNow(),9000).catch(()=>false);if(fbUnsub){fbUnsub();fbUnsub=null}
   state=blankState();try{localStorage.removeItem(LS)}catch(e){}setAi({key:""});setSkip(false);loginMode="login";loginErr="";loginInfo=switching?"Saved. Log in to another account, or create a new one.":"";loginU=switching?"":fbUsername();
   try{await fbAuth.signOut()}catch(e){}render();window.scrollTo(0,0)}
 
